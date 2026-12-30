@@ -54,7 +54,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 from . import AUDIO_PLAYER, VIDEO_PLAYER, set_idle, set_playing, setup_integration
-from .util import UUID, login_page_error
+from .util import LOGIN_TOKEN, UUID, login_page_error
 
 ENTITY_ID = "media_player.name"
 ATTR_DYNAMIC_RANGE = "dynamic_range"
@@ -2583,7 +2583,7 @@ async def test_refresh_error_keeps_the_credentials_out_of_the_log(
             "with unexpected mimetype: text/html', url='http://1.1.1.1:8080/jsonrpc'",
         )
     ]
-    assert "dXNlcjpwYXNz" not in caplog.text
+    assert LOGIN_TOKEN not in caplog.text
 
 
 @websocket
@@ -2657,7 +2657,7 @@ async def test_background_command_error_keeps_the_credentials_out_of_the_log(
         "Running async_volume_up on name failed: 200, message='Attempt to decode "
         "JSON with unexpected mimetype: text/html', url='http://1.1.1.1:8080/jsonrpc'"
     ) in caplog.text
-    assert "dXNlcjpwYXNz" not in caplog.text
+    assert LOGIN_TOKEN not in caplog.text
 
 
 @pytest.mark.usefixtures("mock_connection")

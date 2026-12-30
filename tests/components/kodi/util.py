@@ -2,7 +2,7 @@
 
 from ipaddress import ip_address
 
-from aiohttp import ContentTypeError, RequestInfo
+from aiohttp import ContentTypeError, RequestInfo, encode_basic_auth
 from multidict import CIMultiDict, CIMultiDictProxy
 from pykodi import TransportError
 from yarl import URL
@@ -17,6 +17,9 @@ TEST_HOST = {
 }
 
 TEST_CREDENTIALS = {"username": "username", "password": "password"}
+
+
+LOGIN_TOKEN = encode_basic_auth("user", "pass").removeprefix("Basic ")
 
 
 TEST_WS_PORT = {"ws_port": 9090}
@@ -132,10 +135,10 @@ def login_page_error() -> TransportError:
     request_info = RequestInfo(
         url,
         "POST",
-        CIMultiDictProxy(CIMultiDict({"Authorization": "Basic dXNlcjpwYXNz"})),
+        CIMultiDictProxy(CIMultiDict({"Authorization": f"Basic {LOGIN_TOKEN}"})),
         url,
     )
-    return TransportError(
+    error = TransportError(
         "Cannot deserialize response body",
         None,
         ContentTypeError(
@@ -145,3 +148,5 @@ def login_page_error() -> TransportError:
             message="Attempt to decode JSON with unexpected mimetype: text/html",
         ),
     )
+    assert LOGIN_TOKEN in repr(error)
+    return error

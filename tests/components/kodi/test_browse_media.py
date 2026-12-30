@@ -25,7 +25,7 @@ from homeassistant.const import TargetKey
 from homeassistant.core import HomeAssistant
 
 from . import setup_integration
-from .util import login_page_error
+from .util import LOGIN_TOKEN, login_page_error
 
 ENTITY_ID = "media_player.name"
 
@@ -694,7 +694,7 @@ async def test_kodi_error_keeps_the_credentials_out_of_the_log(
 
     assert not response["success"]
     assert "Running async_browse_media on name failed" in caplog.text
-    assert "dXNlcjpwYXNz" not in caplog.text
+    assert LOGIN_TOKEN not in caplog.text
 
 
 INVALID_MEDIA = [
