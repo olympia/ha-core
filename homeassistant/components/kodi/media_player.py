@@ -19,6 +19,9 @@ from homeassistant.components.media_player import (
     MediaPlayerEntityFeature,
     MediaPlayerState,
     MediaType,
+    SearchError,
+    SearchMedia,
+    SearchMediaQuery,
     async_process_play_media_url,
 )
 from homeassistant.const import ATTR_ENTITY_ID, CONF_DEVICE_ID, CONF_NAME, CONF_TYPE
@@ -36,6 +39,7 @@ from .browse_media import (
     library_payload,
     media_source_content_filter,
     resolve_season,
+    search_library,
 )
 from .connection import KodiConfigEntry, _error_text
 from .const import DOMAIN, EVENT_TURN_OFF, EVENT_TURN_ON
@@ -157,6 +161,7 @@ class KodiEntity(MediaPlayerEntity):
         | MediaPlayerEntityFeature.PLAY
         | MediaPlayerEntityFeature.PLAY_MEDIA
         | MediaPlayerEntityFeature.PREVIOUS_TRACK
+        | MediaPlayerEntityFeature.SEARCH_MEDIA
         | MediaPlayerEntityFeature.SEEK
         | MediaPlayerEntityFeature.SHUFFLE_SET
         | MediaPlayerEntityFeature.STOP
@@ -991,6 +996,30 @@ class KodiEntity(MediaPlayerEntity):
                 },
             )
         return response
+
+    @override
+    async def async_search_media(self, query: SearchMediaQuery) -> SearchMedia:
+        """Search the Kodi library by title, album or artist name."""
+        search_query = query.search_query.strip()
+        if not search_query:
+            raise _validation_error("empty_search_query")
+        if {query.media_content_type, query.media_content_id} - {None, "", "library"}:
+            raise _validation_error("search_folder_not_supported")
+
+        async def _get_thumbnail_url(
+            media_content_type: str, media_content_id: str, thumbnail_url: str
+        ) -> str | None:
+            if self._kodi.thumbnail_url(thumbnail_url) is None:
+                return None
+            return self.get_browse_image_url(media_content_type, media_content_id)
+
+        try:
+            result = await search_library(
+                self._kodi, search_query, query.media_filter_classes, _get_thumbnail_url
+            )
+        except (TransportError, ProtocolError) as exc:
+            raise _kodi_error(self, "async_search_media", exc, SearchError) from exc
+        return SearchMedia(result=result)
 
     @override
     async def async_get_browse_image(

@@ -1,6 +1,7 @@
 """Support for media browsing."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 import contextlib
 from typing import Any
 
@@ -14,6 +15,17 @@ from homeassistant.components.media_player import (
     MediaClass,
     MediaType,
 )
+
+# Media class, pykodi method, key in the reply and searched fields, in result order
+SEARCH_TYPES: list[tuple[MediaClass, str, str, tuple[str, ...]]] = [
+    (MediaClass.MOVIE, "get_movies", "movies", ("title", "originaltitle")),
+    (MediaClass.TV_SHOW, "get_tv_shows", "tvshows", ("title", "originaltitle")),
+    (MediaClass.ARTIST, "get_artists", "artists", ("artist",)),
+    (MediaClass.ALBUM, "get_albums", "albums", ("album",)),
+    (MediaClass.TRACK, "get_songs", "songs", ("title",)),
+    (MediaClass.EPISODE, "get_episodes", "episodes", ("title",)),
+]
+MAX_RESULTS_PER_SEARCH_TYPE = 100
 
 PLAYABLE_MEDIA_TYPES = [
     MediaType.ALBUM,
@@ -205,6 +217,8 @@ async def library_payload(hass):
         media_content_id="library",
         media_content_type="library",
         title="Media Library",
+        can_search=True,
+        search_media_classes=[media_class for media_class, *_ in SEARCH_TYPES],
         can_play=False,
         can_expand=True,
         children=[],
@@ -246,6 +260,41 @@ async def library_payload(hass):
             library_info.children.append(item)
 
     return library_info
+
+
+async def search_library(
+    media_library: Kodi,
+    search_query: str,
+    media_classes: list[MediaClass] | None,
+    get_thumbnail_url: Callable[..., Awaitable[str | None]],
+) -> list[BrowseMedia]:
+    """Return the library items with a title or name that contains the text."""
+    result: list[BrowseMedia] = []
+    for media_class, method, key, fields in SEARCH_TYPES:
+        if media_classes and media_class not in media_classes:
+            continue
+        rules = [
+            {"field": field, "operator": "contains", "value": search_query}
+            for field in fields
+        ]
+        arguments = (None, None) if media_class == MediaClass.EPISODE else ()
+        reply = await getattr(media_library, method)(
+            *arguments,
+            properties=["thumbnail", "art"],
+            filter={"or": rules},
+            limits={"start": 0, "end": MAX_RESULTS_PER_SEARCH_TYPE},
+        )
+        # Kodi leaves out the list when no album, artist or song matches
+        result.extend(
+            [
+                await item_payload(item, get_thumbnail_url)
+                for item in reply.get(key) or []
+            ]
+        )
+
+    # Exact matches come first, because Assist plays the first result
+    result.sort(key=lambda item: item.title.casefold() != search_query.casefold())
+    return result
 
 
 async def resolve_season(media_library: Kodi, media_id: str) -> tuple[int, int] | None:

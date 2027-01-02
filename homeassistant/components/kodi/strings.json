@@ -112,6 +112,9 @@
     "communication_error": {
       "message": "Could not communicate with {name}."
     },
+    "empty_search_query": {
+      "message": "The search text is empty."
+    },
     "invalid_media_id": {
       "message": "Media ID {media_id} is not a number."
     },
@@ -156,6 +159,9 @@
     },
     "notify_failed": {
       "message": "Unable to send the notification to Kodi. Is Kodi online?"
+    },
+    "search_folder_not_supported": {
+      "message": "Searching inside a folder is not supported. Leave out the media content type and ID to search the whole library."
     },
     "song_not_found": {
       "message": "No song matching {media_name} was found in the Kodi music library."
